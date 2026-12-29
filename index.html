@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GBN TRANSPORTE — Força que move distâncias</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            gbnBlack: '#0A0A0A',
+            gbnSurface: '#121212',
+            gbnCard: '#171717',
+            gbnRed: '#D90429',
+            gbnRedDark: '#B8001F',
+            gbnWhite: '#FFFFFF',
+          },
+          fontFamily: {
+            display: ['Montserrat', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-primary: #0A0A0A;
+      --bg-secondary: #121212;
+      --accent-red: #D90429;
+      --accent-red-hover: #B8001F;
+      --text-white: #FFFFFF;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-primary);
+      color: var(--text-white);
+      font-family: 'Inter', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-primary);
+      color: var(--text-white);
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Montserrat', sans-serif;
+    }
+
+    /* Fundo fixo imponente com caminhões pesados e vinheta preta/vermelha */
+    .fixed-fleet-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(180deg, rgba(10, 10, 10, 0.88) 0%, rgba(10, 10, 10, 0.78) 45%, rgba(10, 10, 10, 0.94) 100%),
+        radial-gradient(circle at 80% 20%, rgba(217, 4, 41, 0.16), transparent 45%),
+        url('https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1920&q=80');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: contrast(1.06) saturate(0.9);
+    }
+
+    /* Tela de carregamento com velocímetro animado (0 a 160 km/h) */
+    #preloader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at center, #161616 0%, #0A0A0A 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s ease;
+    }
+
+    #preloader.fade-out {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    @keyframes needleSweep {
+      0% { transform: rotate(-120deg); }
+      65% { transform: rotate(105deg); }
+      82% { transform: rotate(88deg); }
+      100% { transform: rotate(120deg); }
+    }
+
+    .speed-needle {
+      transform-origin: 120px 128px;
+      animation: needleSweep 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Gaveta lateral OPERACIONAL */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .ops-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 70;
+      width: min(88vw, 370px);
+      background: #121212;
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      transform: translateX(100%);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ops-drawer.open {
+      transform: translateX(0);
+    }
+
+    /* Transições suaves das seções SPA */
+    .spa-view {
+      display: none;
+      animation: viewFadeIn 0.38s ease forwards;
+    }
+
+    .spa-view.active {
+      display: block;
+    }
+
+    @keyframes viewFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Barras de progresso de entrega ao vivo */
+    @keyframes routePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .live-dot {
+      animation: routePulse 1.5s infinite ease-in-out;
+    }
+
+    /* Scrollbar sutil */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0A0A0A;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262626;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #D90429;
+    }
+  </style>
+</head>
+<body class="bg-gbnBlack text-gbnWhite antialiased selection:bg-gbnRed selection:text-white">
+
+  <!-- TELA DE CARREGAMENTO COM VELOCÍMETRO (0 A 160 KM/H) -->
+  <div id="preloader" aria-label="Carregando GBN Transporte">
+    <div class="relative flex flex-col items-center px-6 text-center">
+      <svg class="w-60 h-44 overflow-visible" viewBox="0 0 240 165" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Arco base -->
+        <path d="M 28 128 A 92 92 0 1 1 212 128" stroke="#262626" stroke-width="10" stroke-linecap="round" />
+        <!-- Arco vermelho ativo -->
+        <path d="M 28 128 A 92 92 0 1 1 196 68" stroke="#D90429" stroke-width="10" stroke-linecap="round" />
+        <!-- Marcações -->
+        <g stroke="#FFFFFF" stroke-width="2" opacity="0.65">
+          <line x1="36" y1="126" x2="46" y2="123" />
+          <line x1="48" y1="78" x2="57" y2="83" />
+          <line x1="84" y1="42" x2="90" y2="51" />
+          <line x1="120" y1="32" x2="120" y2="43" />
+          <line x1="156" y1="42" x2="150" y2="51" />
+          <line x1="192" y1="78" x2="183" y2="83" />
+          <line x1="204" y1="126" x2="194" y2="123" />
+        </g>
+        <!-- Ponteiro animado -->
+        <g class="speed-needle">
+          <polygon points="117,128 120,44 123,128" fill="#D90429" />
+        </g>
+        <!-- Centro -->
+        <circle cx="120" cy="128" r="10" fill="#121212" stroke="#FFFFFF" stroke-width="3" />
+      </svg>
+
+      <div class="-mt-3 font-display text-3xl font-black tracking-tight text-white">
+        <span id="speed-readout">0</span> <span class="text-sm font-bold tracking-widest text-gbnRed">KM/H</span>
+      </div>
+      <div class="mt-2 font-display text-sm font-extrabold uppercase tracking-[0.26em] text-white">
+        GBN <span class="text-gbnRed">TRANSPORTE</span>
+      </div>
+      <p class="mt-1 text-[11px] uppercase tracking-[0.2em] text-neutral-400">
+        Força que move distâncias
+      </p>
+    </div>
+  </div>
+
+  <!-- FUNDO FIXO -->
+  <div class="fixed-fleet-bg" aria-hidden="true"></div>
+
+  <!-- CABEÇALHO FIXO -->
+  <header class="fixed top-0 left-0 right-0 z-50 h-20 bg-gbnBlack/90 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+      <!-- Logo GBN -->
+      <button type="button" onclick="navigateTo('inicio')" class="flex items-center gap-3 text-left group focus:outline-none">
+        <div class="w-11 h-11 rounded-full bg-gbnSurface border-2 border-gbnRed flex items-center justify-center shadow-lg shadow-gbnRed/20 group-hover:scale-105 transition-transform">
+          <span class="font-display font-black italic text-sm tracking-tighter text-white">GBN</span>
+        </div>
+        <div class="leading-none">
+          <span class="block font-display font-extrabold text-base sm:text-lg tracking-tight text-white">
+            GBN <span class="text-gbnRed">TRANSPORTE</span>
+          </span>
+          <span class="hidden sm:block text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-400 mt-1">
+            Força que move distâncias
+          </span>
+        </div>
+      </button>
+
+      <!-- Navegação rápida em telas grandes -->
+      <nav class="hidden xl:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-neutral-300">
+        <button type="button" data-nav="inicio" onclick="navigateTo('inicio')" class="nav-link hover:text-white transition-colors">Início</button>
+        <button type="button" data-nav="sobre" onclick="navigateTo('sobre')" class="nav-link hover:text-white transition-colors">Sobre Nós</button>
+        <button type="button" data-nav="frota" onclick="navigateTo('frota')" class="nav-link hover:text-white transition-colors">Nossa Frota</button>
+        <button type="button" data-nav="servicos" onclick="navigateTo('servicos')" class="nav-link hover:text-white transition-colors">Serviços</button>
+        <button type="button" data-nav="aovivo" onclick="navigateTo('aovivo')" class="nav-link hover:text-white transition-colors flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-gbnRed live-dot"></span>
+          Ao Vivo
+        </button>
+        <button type="button" data-nav="contato" onclick="navigateTo('contato')" class="nav-link hover:text-white transition-colors">Contato</button>
+      </nav>
+
+      <!-- Botão OPERACIONAL -->
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="openDriverModal()" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-gbnCard hover:bg-neutral-800 border border-white/15 text-[11px] font-display font-bold uppercase tracking-wider text-white transition-colors">
+          <span>Painel Motorista</span>
+        </button>
+        <button type="button" onclick="openDrawer()" aria-label="Abrir menu operacional" class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-lg bg-gbnRed hover:bg-gbnRedDark text-white font-display font-extrabold text-xs uppercase tracking-wider shadow-md shadow-gbnRed/30 transition-all active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+          <span>OPERACIONAL</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- BACKDROP + GAVETA LATERAL OPERACIONAL -->
+  <div id="drawer-backdrop" class="drawer-backdrop" onclick="closeDrawer()"></div>
+  <aside id="ops-drawer" class="ops-drawer" aria-label="Menu Operacional">
+    <div class="p-5 border-b border-white/10 flex items-center justify-between bg-gbnBlack">
+      <div>
+        <span class="block text-[10px] font-bold uppercase tracking-[0.22em] text-gbnRed">Central de Controle</span>
+        <span class="font-display font-extrabold text-base uppercase tracking-wide text-white">OPERACIONAL</span>
+      </div>
+      <button type="button" onclick="closeDrawer()" aria-label="Fechar menu" class="w-9 h-9 rounded-lg bg-gbnCard hover:bg-neutral-800 border border-white/10 flex items-center justify-center text-neutral-300 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 space-y-1.5">
+      <button type="button" onclick="navigateTo('inicio'); closeDrawer();" class="drawer-item w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-sm font-semibold text-neutral-200 hover:bg-gbnCard hover:text-white transition-colors">
+        <span>Início</span>
+        <span class="text-xs text-neutral-500">01</span>
+      </button>
+      <button type="button" onclick="navigateTo('aovivo'); closeDrawer();" class="drawer-item w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-sm font-semibold text-neutral-200 hover:bg-gbnCard hover:text-white transition-colors">
+        <span class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-gbnRed live-dot"></span>
+          Ao Vivo — Entregas
+        </span>
+        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gbnRed/20 text-gbnRed">Live</span>
+      </button>
+      <button type="button" onclick="navigateTo('frota'); closeDrawer();" class="drawer-item w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-sm font-semibold text-neutral-200 hover:bg-gbnCard hover:text-white transition-colors">
+        <span>Frota e Galeria</span>
+        <span class="text-xs text-neutral-500">Scania · Volvo · MB</span>
+      </button>
+      <button type="button" onclick="navigateTo('sobre'); closeDrawer();" class="drawer-item w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-sm font-semibold text-neutral-200 hover:bg-gbnCard hover:text-white transition-colors">
+        <span>Nossa Empresa</span>
+        <span class="text-xs text-neutral-500">Missão e Valores</span>
+      </button>
+      <button type="button" onclick="navigateTo('servicos'); closeDrawer();" class="drawer-item w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-sm font-semibold text-neutral-200 hover:bg-gbnCard hover:text-white transition-colors">
+        <span>Nossos Serviços</span>
+        <span class="text-xs text-neutral-500">Cargas e Logística</span>
+      </button>
+      <button type="button" onclick="navigateTo('motoristas'); closeDrawer();" class="drawer-item w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-sm font-semibold text-neutral-200 hover:bg-gbnCard hover:text-white transition-colors">
+        <span>Motoristas</span>
+        <span class="text-xs text-neutral-500">Equipe</span>
+      </button>
+      <button type="button" onclick="navigateTo('comboios'); closeDrawer();" class="drawer-item w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-sm font-semibold text-neutral-200 hover:bg-gbnCard hover:text-white transition-colors">
+        <span>Próximos Comboios</span>
+        <span class="text-xs text-neutral-500">Escalas</span>
+      </button>
+      <button type="button" onclick="navigateTo('recrutamento'); closeDrawer();" class="drawer-item w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-sm font-semibold text-neutral-200 hover:bg-gbnCard hover:text-white transition-colors">
+        <span>Recrutamento</span>
+        <span class="text-xs text-neutral-500">Vagas</span>
+      </button>
+      <button type="button" onclick="navigateTo('contato'); closeDrawer();" class="drawer-item w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-sm font-semibold text-neutral-200 hover:bg-gbnCard hover:text-white transition-colors">
+        <span>Contato</span>
+        <span class="text-xs text-neutral-500">WhatsApp e E-mail</span>
+      </button>
+    </div>
+
+    <div class="p-4 border-t border-white/10 bg-gbnBlack">
+      <button type="button" onclick="closeDrawer(); openDriverModal();" class="w-full py-3.5 px-4 rounded-xl bg-gbnRed hover:bg-gbnRedDark font-display font-extrabold text-xs uppercase tracking-wider text-white shadow-lg shadow-gbnRed/25 transition-colors">
+        PAINEL DO MOTORISTA
+      </button>
+    </div>
+  </aside>
+
+  <!-- CONTEÚDO PRINCIPAL SPA -->
+  <main class="relative z-10 pt-20 min-h-screen">
+
+    <!-- ========================================================= -->
+    <!-- TELA 01: INÍCIO                                           -->
+    <!-- ========================================================= -->
+    <section id="view-inicio" class="spa-view active">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 lg:pt-16 lg:pb-24">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div class="lg:col-span-8 space-y-6">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gbnSurface/90 border border-white/15 text-xs font-bold uppercase tracking-widest text-neutral-200">
+              <span class="w-2 h-2 rounded-full bg-gbnRed"></span>
+              Transporte Rodoviário · GBN TRANSPORTE
+            </div>
+
+            <h1 class="font-display text-4xl sm:text-6xl lg:text-7xl font-black uppercase tracking-tight leading-[1.02] text-white">
+              GBN <span class="text-gbnRed">TRANSPORTE</span>
+            </h1>
+
+            <p class="font-display text-lg sm:text-2xl font-extrabold italic uppercase tracking-wide text-gbnRed">
+              FORÇA QUE MOVE DISTÂNCIAS.
+            </p>
+
+            <p class="max-w-2xl text-base sm:text-lg leading-relaxed text-neutral-200 font-normal">
+              Levamos confiança, compromisso e responsabilidade por todos os caminhos. A GBN Transporte trabalha com dedicação para conectar destinos e movimentar o futuro.
+            </p>
+
+            <div class="pt-2 flex flex-col sm:flex-row gap-4">
+              <button type="button" onclick="navigateTo('sobre')" class="px-7 py-4 rounded-xl bg-gbnRed hover:bg-gbnRedDark font-display font-extrabold text-xs sm:text-sm uppercase tracking-wider text-white shadow-lg shadow-gbnRed/30 transition-all hover:-translate-y-0.5 text-center">
+                CONHEÇA NOSSA EMPRESA
+              </button>
+              <button type="button" onclick="navigateTo('contato')" class="px-7 py-4 rounded-xl bg-gbnSurface/95 hover:bg-gbnCard border border-white/25 font-display font-extrabold text-xs sm:text-sm uppercase tracking-wider text-white transition-all hover:-translate-y-0.5 text-center">
+                ENTRE EM CONTATO
+              </button>
+            </div>
+          </div>
+
+          <!-- Cartão lateral de acesso rápido -->
+          <div class="lg:col-span-4">
+            <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-6 shadow-2xl space-y-5">
+              <div class="flex items-center justify-between border-b border-white/10 pb-4">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-widest text-gbnRed">Acesso Rápido</span>
+                  <h2 class="font-display text-lg font-extrabold uppercase text-white mt-0.5">Operação GBN</h2>
+                </div>
+                <span class="px-2.5 py-1 rounded-md bg-gbnCard border border-white/10 text-[11px] font-semibold text-neutral-300">
+                  [A definir]
+                </span>
+              </div>
+
+              <div class="space-y-3 text-sm">
+                <div class="flex items-center justify-between py-2 border-b border-white/5">
+                  <span class="text-neutral-400">Frota Destaque</span>
+                  <span class="font-semibold text-white">Scania · Volvo · MB</span>
+                </div>
+                <div class="flex items-center justify-between py-2 border-b border-white/5">
+                  <span class="text-neutral-400">Área de Atuação</span>
+                  <span class="font-semibold text-white">[A definir]</span>
+                </div>
+                <div class="flex items-center justify-between py-2">
+                  <span class="text-neutral-400">Status Operacional</span>
+                  <span class="inline-flex items-center gap-1.5 font-semibold text-white">
+                    <span class="w-2 h-2 rounded-full bg-gbnRed live-dot"></span>
+                    Ativo
+                  </span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 pt-1">
+                <button type="button" onclick="navigateTo('frota')" class="py-3 px-3 rounded-xl bg-gbnCard hover:bg-neutral-800 border border-white/10 font-display font-bold text-xs uppercase tracking-wider text-white transition-colors">
+                  Ver Frota
+                </button>
+                <button type="button" onclick="navigateTo('aovivo')" class="py-3 px-3 rounded-xl bg-gbnCard hover:bg-neutral-800 border border-white/10 font-display font-bold text-xs uppercase tracking-wider text-white transition-colors">
+                  Ao Vivo
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Prévia das 3 frentes principais -->
+        <div class="mt-14 grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="rounded-2xl bg-gbnSurface/90 border border-white/10 p-6 hover:border-gbnRed/60 transition-colors">
+            <span class="text-xs font-display font-extrabold uppercase tracking-widest text-gbnRed">01 · Identidade</span>
+            <h3 class="font-display text-lg font-extrabold uppercase text-white mt-2">Compromisso em Cada Rota</h3>
+            <p class="mt-2 text-sm text-neutral-300 leading-relaxed">
+              A GBN Transporte nasceu com o propósito de representar compromisso, responsabilidade e dedicação no transporte rodoviário.
+            </p>
+            <button type="button" onclick="navigateTo('sobre')" class="mt-4 text-xs font-display font-bold uppercase tracking-wider text-gbnRed hover:underline">
+              Ler Sobre Nós →
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-gbnSurface/90 border border-white/10 p-6 hover:border-gbnRed/60 transition-colors">
+            <span class="text-xs font-display font-extrabold uppercase tracking-widest text-gbnRed">02 · Pesados</span>
+            <h3 class="font-display text-lg font-extrabold uppercase text-white mt-2">Frota de Alta Performance</h3>
+            <p class="mt-2 text-sm text-neutral-300 leading-relaxed">
+              Galeria dedicada a caminhões pesados com destaque para Scania, Volvo e Mercedes-Benz.
+            </p>
+            <button type="button" onclick="navigateTo('frota')" class="mt-4 text-xs font-display font-bold uppercase tracking-wider text-gbnRed hover:underline">
+              Explorar Frota →
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-gbnSurface/90 border border-white/10 p-6 hover:border-gbnRed/60 transition-colors">
+            <span class="text-xs font-display font-extrabold uppercase tracking-widest text-gbnRed">03 · Operação</span>
+            <h3 class="font-display text-lg font-extrabold uppercase text-white mt-2">Transporte e Logística</h3>
+            <p class="mt-2 text-sm text-neutral-300 leading-relaxed">
+              Transporte rodoviário de cargas, logística, transporte de mercadorias e soluções de transporte.
+            </p>
+            <button type="button" onclick="navigateTo('servicos')" class="mt-4 text-xs font-display font-bold uppercase tracking-wider text-gbnRed hover:underline">
+              Ver Serviços →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TELA 02: SOBRE NÓS (MISSÃO, VISÃO E VALORES)              -->
+    <!-- ========================================================= -->
+    <section id="view-sobre" class="spa-view">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-10">
+        <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 sm:p-10">
+          <span class="text-xs font-display font-extrabold uppercase tracking-[0.22em] text-gbnRed">Institucional</span>
+          <h2 class="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-white mt-2">
+            SOBRE NÓS
+          </h2>
+          <p class="mt-5 text-base sm:text-xl leading-relaxed text-neutral-200 max-w-4xl">
+            A GBN Transporte nasceu com o propósito de representar compromisso, responsabilidade e dedicação no transporte rodoviário. Nosso objetivo é construir uma empresa reconhecida pela confiança e qualidade dos seus serviços.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7">
+            <div class="w-10 h-1 rounded-full bg-gbnRed mb-4"></div>
+            <h3 class="font-display text-xl font-extrabold uppercase text-white">MISSÃO</h3>
+            <p class="mt-3 text-base text-neutral-200 leading-relaxed">
+              Oferecer serviços de transporte com responsabilidade, dedicação e compromisso.
+            </p>
+          </div>
+
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7">
+            <div class="w-10 h-1 rounded-full bg-gbnRed mb-4"></div>
+            <h3 class="font-display text-xl font-extrabold uppercase text-white">VISÃO</h3>
+            <p class="mt-3 text-base text-neutral-200 leading-relaxed">
+              Ser uma empresa reconhecida no setor de transporte rodoviário.
+            </p>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 sm:p-9">
+          <h3 class="font-display text-2xl font-extrabold uppercase text-white mb-6">VALORES</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="rounded-xl bg-gbnCard border border-white/10 p-5">
+              <span class="text-xs font-display font-extrabold text-gbnRed">01</span>
+              <p class="font-display font-extrabold text-base uppercase text-white mt-1">Compromisso</p>
+            </div>
+            <div class="rounded-xl bg-gbnCard border border-white/10 p-5">
+              <span class="text-xs font-display font-extrabold text-gbnRed">02</span>
+              <p class="font-display font-extrabold text-base uppercase text-white mt-1">Responsabilidade</p>
+            </div>
+            <div class="rounded-xl bg-gbnCard border border-white/10 p-5">
+              <span class="text-xs font-display font-extrabold text-gbnRed">03</span>
+              <p class="font-display font-extrabold text-base uppercase text-white mt-1">Segurança</p>
+            </div>
+            <div class="rounded-xl bg-gbnCard border border-white/10 p-5">
+              <span class="text-xs font-display font-extrabold text-gbnRed">04</span>
+              <p class="font-display font-extrabold text-base uppercase text-white mt-1">Respeito</p>
+            </div>
+            <div class="rounded-xl bg-gbnCard border border-white/10 p-5">
+              <span class="text-xs font-display font-extrabold text-gbnRed">05</span>
+              <p class="font-display font-extrabold text-base uppercase text-white mt-1">Profissionalismo</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TELA 03: NOSSA FROTA (SCANIA, VOLVO E MERCEDES-BENZ)      -->
+    <!-- ========================================================= -->
+    <section id="view-frota" class="spa-view">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 sm:p-9">
+          <div>
+            <span class="text-xs font-display font-extrabold uppercase tracking-[0.22em] text-gbnRed">Caminhões Pesados</span>
+            <h2 class="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-white mt-2">
+              NOSSA FROTA
+            </h2>
+            <p class="mt-3 text-sm sm:text-base text-neutral-300 max-w-2xl">
+              Conjuntos pesados em destaque com foco em Scania, Volvo e Mercedes-Benz para longas distâncias e operações rodoviárias.
+            </p>
+          </div>
+
+          <!-- Filtros de marca -->
+          <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar frota por marca">
+            <button type="button" onclick="filterFleet('all')" data-filter="all" class="fleet-filter-btn px-4 py-2.5 rounded-xl bg-gbnRed font-display font-extrabold text-xs uppercase tracking-wider text-white transition-colors">
+              Todos
+            </button>
+            <button type="button" onclick="filterFleet('scania')" data-filter="scania" class="fleet-filter-btn px-4 py-2.5 rounded-xl bg-gbnCard hover:bg-neutral-800 border border-white/10 font-display font-extrabold text-xs uppercase tracking-wider text-neutral-200 transition-colors">
+              Scania
+            </button>
+            <button type="button" onclick="filterFleet('volvo')" data-filter="volvo" class="fleet-filter-btn px-4 py-2.5 rounded-xl bg-gbnCard hover:bg-neutral-800 border border-white/10 font-display font-extrabold text-xs uppercase tracking-wider text-neutral-200 transition-colors">
+              Volvo
+            </button>
+            <button type="button" onclick="filterFleet('mercedes')" data-filter="mercedes" class="fleet-filter-btn px-4 py-2.5 rounded-xl bg-gbnCard hover:bg-neutral-800 border border-white/10 font-display font-extrabold text-xs uppercase tracking-wider text-neutral-200 transition-colors">
+              Mercedes-Benz
+            </button>
+          </div>
+        </div>
+
+        <div id="fleet-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Scania 01 -->
+          <article data-brand="scania" class="fleet-card rounded-2xl bg-gbnSurface/95 border border-white/10 overflow-hidden group">
+            <div class="h-52 overflow-hidden bg-gbnBlack relative">
+              <img src="https://images.unsplash.com/photo-1519003722824-194d4455a60c?auto=format&fit=crop&w=1000&q=80" alt="Caminhão pesado Scania na rodovia" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+              <span class="absolute top-3 left-3 px-3 py-1 rounded-md bg-gbnRed font-display font-extrabold text-[11px] uppercase tracking-wider text-white">
+                Scania
+              </span>
+            </div>
+            <div class="p-6 space-y-3">
+              <h3 class="font-display text-lg font-extrabold uppercase text-white">Linha Pesada Scania</h3>
+              <p class="text-sm text-neutral-300">
+                Potência e estabilidade para rotas rodoviárias de longa distância com alto desempenho.
+              </p>
+              <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-neutral-400">
+                <span>Unidade: <strong class="text-white">[A definir]</strong></span>
+                <span>Configuração: <strong class="text-white">[A definir]</strong></span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Volvo 01 -->
+          <article data-brand="volvo" class="fleet-card rounded-2xl bg-gbnSurface/95 border border-white/10 overflow-hidden group">
+            <div class="h-52 overflow-hidden bg-gbnBlack relative">
+              <img src="https://images.unsplash.com/photo-1586191582111-d82665b6c2c3?auto=format&fit=crop&w=1000&q=80" alt="Caminhão pesado Volvo em operação" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+              <span class="absolute top-3 left-3 px-3 py-1 rounded-md bg-gbnRed font-display font-extrabold text-[11px] uppercase tracking-wider text-white">
+                Volvo
+              </span>
+            </div>
+            <div class="p-6 space-y-3">
+              <h3 class="font-display text-lg font-extrabold uppercase text-white">Linha Pesada Volvo</h3>
+              <p class="text-sm text-neutral-300">
+                Conforto operacional, segurança e eficiência para cargas rodoviárias contínuas.
+              </p>
+              <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-neutral-400">
+                <span>Unidade: <strong class="text-white">[A definir]</strong></span>
+                <span>Configuração: <strong class="text-white">[A definir]</strong></span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Mercedes-Benz 01 -->
+          <article data-brand="mercedes" class="fleet-card rounded-2xl bg-gbnSurface/95 border border-white/10 overflow-hidden group">
+            <div class="h-52 overflow-hidden bg-gbnBlack relative">
+              <img src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1000&q=80" alt="Caminhão pesado Mercedes-Benz em viagem" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+              <span class="absolute top-3 left-3 px-3 py-1 rounded-md bg-gbnRed font-display font-extrabold text-[11px] uppercase tracking-wider text-white">
+                Mercedes-Benz
+              </span>
+            </div>
+            <div class="p-6 space-y-3">
+              <h3 class="font-display text-lg font-extrabold uppercase text-white">Linha Pesada Mercedes-Benz</h3>
+              <p class="text-sm text-neutral-300">
+                Robustez e confiabilidade para transporte de mercadorias e logística integrada.
+              </p>
+              <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-neutral-400">
+                <span>Unidade: <strong class="text-white">[A definir]</strong></span>
+                <span>Configuração: <strong class="text-white">[A definir]</strong></span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Scania 02 -->
+          <article data-brand="scania" class="fleet-card rounded-2xl bg-gbnSurface/95 border border-white/10 overflow-hidden group">
+            <div class="h-52 overflow-hidden bg-gbnBlack relative">
+              <img src="https://images.unsplash.com/photo-1591768793355-74d04bb6608f?auto=format&fit=crop&w=1000&q=80" alt="Conjunto rodoviário pesado Scania" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+              <span class="absolute top-3 left-3 px-3 py-1 rounded-md bg-gbnRed font-display font-extrabold text-[11px] uppercase tracking-wider text-white">
+                Scania
+              </span>
+            </div>
+            <div class="p-6 space-y-3">
+              <h3 class="font-display text-lg font-extrabold uppercase text-white">Scania · Operação Estrada</h3>
+              <p class="text-sm text-neutral-300">
+                Preparado para trajetos intensos com foco em pontualidade e controle de carga.
+              </p>
+              <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-neutral-400">
+                <span>Unidade: <strong class="text-white">[A definir]</strong></span>
+                <span>Configuração: <strong class="text-white">[A definir]</strong></span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Volvo 02 -->
+          <article data-brand="volvo" class="fleet-card rounded-2xl bg-gbnSurface/95 border border-white/10 overflow-hidden group">
+            <div class="h-52 overflow-hidden bg-gbnBlack relative">
+              <img src="https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=1000&q=80" alt="Caminhão de carga Volvo em rodovia" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+              <span class="absolute top-3 left-3 px-3 py-1 rounded-md bg-gbnRed font-display font-extrabold text-[11px] uppercase tracking-wider text-white">
+                Volvo
+              </span>
+            </div>
+            <div class="p-6 space-y-3">
+              <h3 class="font-display text-lg font-extrabold uppercase text-white">Volvo · Longa Distância</h3>
+              <p class="text-sm text-neutral-300">
+                Desempenho equilibrado para rotas intermunicipais e interestaduais.
+              </p>
+              <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-neutral-400">
+                <span>Unidade: <strong class="text-white">[A definir]</strong></span>
+                <span>Configuração: <strong class="text-white">[A definir]</strong></span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Mercedes-Benz 02 -->
+          <article data-brand="mercedes" class="fleet-card rounded-2xl bg-gbnSurface/95 border border-white/10 overflow-hidden group">
+            <div class="h-52 overflow-hidden bg-gbnBlack relative">
+              <img src="https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=1000&q=80" alt="Transporte de carga pesada Mercedes-Benz" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+              <span class="absolute top-3 left-3 px-3 py-1 rounded-md bg-gbnRed font-display font-extrabold text-[11px] uppercase tracking-wider text-white">
+                Mercedes-Benz
+              </span>
+            </div>
+            <div class="p-6 space-y-3">
+              <h3 class="font-display text-lg font-extrabold uppercase text-white">Mercedes-Benz · Carga e Logística</h3>
+              <p class="text-sm text-neutral-300">
+                Versatilidade para operações de distribuição, cargas fechadas e soluções sob medida.
+              </p>
+              <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-neutral-400">
+                <span>Unidade: <strong class="text-white">[A definir]</strong></span>
+                <span>Configuração: <strong class="text-white">[A definir]</strong></span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TELA 04: NOSSOS SERVIÇOS                                  -->
+    <!-- ========================================================= -->
+    <section id="view-servicos" class="spa-view">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+        <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 sm:p-9">
+          <span class="text-xs font-display font-extrabold uppercase tracking-[0.22em] text-gbnRed">Operação Completa</span>
+          <h2 class="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-white mt-2">
+            NOSSOS SERVIÇOS
+          </h2>
+          <p class="mt-3 text-sm sm:text-base text-neutral-300 max-w-2xl">
+            Atuação focada em qualidade, organização e compromisso para conectar destinos com segurança.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 hover:border-gbnRed/60 transition-colors">
+            <span class="text-xs font-display font-extrabold uppercase tracking-widest text-gbnRed">Serviço 01</span>
+            <h3 class="font-display text-xl font-extrabold uppercase text-white mt-2">Transporte rodoviário de cargas</h3>
+            <p class="mt-2 text-sm text-neutral-300 leading-relaxed">
+              Movimentação rodoviária planejada com foco em responsabilidade, cuidado com a carga e cumprimento de rotas.
+            </p>
+          </div>
+
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 hover:border-gbnRed/60 transition-colors">
+            <span class="text-xs font-display font-extrabold uppercase tracking-widest text-gbnRed">Serviço 02</span>
+            <h3 class="font-display text-xl font-extrabold uppercase text-white mt-2">Logística</h3>
+            <p class="mt-2 text-sm text-neutral-300 leading-relaxed">
+              Organização de fluxos de transporte para apoiar o abastecimento e a conexão eficiente entre pontos de origem e destino.
+            </p>
+          </div>
+
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 hover:border-gbnRed/60 transition-colors">
+            <span class="text-xs font-display font-extrabold uppercase tracking-widest text-gbnRed">Serviço 03</span>
+            <h3 class="font-display text-xl font-extrabold uppercase text-white mt-2">Transporte de mercadorias</h3>
+            <p class="mt-2 text-sm text-neutral-300 leading-relaxed">
+              Condução segura e dedicada de mercadorias com atenção aos padrões de respeito e profissionalismo da GBN Transporte.
+            </p>
+          </div>
+
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 hover:border-gbnRed/60 transition-colors">
+            <span class="text-xs font-display font-extrabold uppercase tracking-widest text-gbnRed">Serviço 04</span>
+            <h3 class="font-display text-xl font-extrabold uppercase text-white mt-2">Soluções de transporte</h3>
+            <p class="mt-2 text-sm text-neutral-300 leading-relaxed">
+              Atendimento estruturado para diferentes demandas de deslocamento e apoio operacional conforme a necessidade.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TELA 05: AO VIVO — ENTREGAS                               -->
+    <!-- ========================================================= -->
+    <section id="view-aovivo" class="spa-view">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+        <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 sm:p-9 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 text-xs font-display font-extrabold uppercase tracking-widest text-gbnRed">
+              <span class="w-2.5 h-2.5 rounded-full bg-gbnRed live-dot"></span>
+              Monitoramento de Rotas
+            </div>
+            <h2 class="font-display text-3xl sm:text-4xl font-black uppercase tracking-tight text-white mt-2">
+              AO VIVO — ENTREGAS
+            </h2>
+          </div>
+          <span class="px-3.5 py-2 rounded-xl bg-gbnCard border border-white/10 text-xs font-semibold text-neutral-300">
+            Dados operacionais: [A definir]
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="font-display font-extrabold text-sm uppercase text-white">Rota #01</span>
+              <span class="text-xs font-bold uppercase px-2.5 py-1 rounded bg-gbnRed/20 text-gbnRed">Em trânsito</span>
+            </div>
+            <p class="text-sm text-neutral-300">Origem: <strong class="text-white">[A definir]</strong> → Destino: <strong class="text-white">[A definir]</strong></p>
+            <div class="w-full h-2.5 rounded-full bg-gbnBlack overflow-hidden">
+              <div class="h-full w-2/3 bg-gbnRed rounded-full"></div>
+            </div>
+            <div class="flex justify-between text-xs text-neutral-400">
+              <span>Veículo: [A definir]</span>
+              <span>Progresso: --</span>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="font-display font-extrabold text-sm uppercase text-white">Rota #02</span>
+              <span class="text-xs font-bold uppercase px-2.5 py-1 rounded bg-gbnCard text-neutral-300">Programada</span>
+            </div>
+            <p class="text-sm text-neutral-300">Origem: <strong class="text-white">[A definir]</strong> → Destino: <strong class="text-white">[A definir]</strong></p>
+            <div class="w-full h-2.5 rounded-full bg-gbnBlack overflow-hidden">
+              <div class="h-full w-1/3 bg-gbnRed rounded-full"></div>
+            </div>
+            <div class="flex justify-between text-xs text-neutral-400">
+              <span>Veículo: [A definir]</span>
+              <span>Progresso: --</span>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="font-display font-extrabold text-sm uppercase text-white">Rota #03</span>
+              <span class="text-xs font-bold uppercase px-2.5 py-1 rounded bg-gbnRed/20 text-gbnRed">Em trânsito</span>
+            </div>
+            <p class="text-sm text-neutral-300">Origem: <strong class="text-white">[A definir]</strong> → Destino: <strong class="text-white">[A definir]</strong></p>
+            <div class="w-full h-2.5 rounded-full bg-gbnBlack overflow-hidden">
+              <div class="h-full w-4/5 bg-gbnRed rounded-full"></div>
+            </div>
+            <div class="flex justify-between text-xs text-neutral-400">
+              <span>Veículo: [A definir]</span>
+              <span>Progresso: --</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TELA 06: MOTORISTAS                                       -->
+    <!-- ========================================================= -->
+    <section id="view-motoristas" class="spa-view">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+        <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 sm:p-9">
+          <span class="text-xs font-display font-extrabold uppercase tracking-[0.22em] text-gbnRed">Equipe GBN</span>
+          <h2 class="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-white mt-2">
+            MOTORISTAS
+          </h2>
+          <p class="mt-3 text-sm sm:text-base text-neutral-300 max-w-2xl">
+            Profissionais guiados por compromisso, responsabilidade, segurança e respeito nas estradas.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-6 space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-gbnRed">Quadro Operacional</span>
+            <h3 class="font-display text-lg font-extrabold uppercase text-white">[A definir]</h3>
+            <p class="text-sm text-neutral-400">Especialidade: [A definir]</p>
+            <p class="text-sm text-neutral-400">Rota principal: [A definir]</p>
+          </div>
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-6 space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-gbnRed">Quadro Operacional</span>
+            <h3 class="font-display text-lg font-extrabold uppercase text-white">[A definir]</h3>
+            <p class="text-sm text-neutral-400">Especialidade: [A definir]</p>
+            <p class="text-sm text-neutral-400">Rota principal: [A definir]</p>
+          </div>
+          <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-6 space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-gbnRed">Quadro Operacional</span>
+            <h3 class="font-display text-lg font-extrabold uppercase text-white">[A definir]</h3>
+            <p class="text-sm text-neutral-400">Especialidade: [A definir]</p>
+            <p class="text-sm text-neutral-400">Rota principal: [A definir]</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TELA 07: PRÓXIMOS COMBOIOS                                -->
+    <!-- ========================================================= -->
+    <section id="view-comboios" class="spa-view">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+        <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 sm:p-9">
+          <span class="text-xs font-display font-extrabold uppercase tracking-[0.22em] text-gbnRed">Escalas Programadas</span>
+          <h2 class="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-white mt-2">
+            PRÓXIMOS COMBOIOS
+          </h2>
+          <p class="mt-3 text-sm sm:text-base text-neutral-300 max-w-2xl">
+            Agenda de saídas e deslocamentos programados da GBN Transporte.
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-6 sm:p-8 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/10">
+            <div>
+              <span class="text-xs font-bold uppercase text-gbnRed">Comboio 01</span>
+              <h3 class="font-display text-lg font-extrabold uppercase text-white">Trajeto: [A definir]</h3>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gbnCard border border-white/10 text-neutral-300">
+              Data e horário: [A definir]
+            </span>
+          </div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold uppercase text-gbnRed">Comboio 02</span>
+              <h3 class="font-display text-lg font-extrabold uppercase text-white">Trajeto: [A definir]</h3>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gbnCard border border-white/10 text-neutral-300">
+              Data e horário: [A definir]
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TELA 08: RECRUTAMENTO                                       -->
+    <!-- ========================================================= -->
+    <section id="view-recrutamento" class="spa-view">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+        <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 sm:p-10 max-w-3xl space-y-6">
+          <div>
+            <span class="text-xs font-display font-extrabold uppercase tracking-[0.22em] text-gbnRed">Faça Parte</span>
+            <h2 class="font-display text-3xl sm:text-4xl font-black uppercase tracking-tight text-white mt-2">
+              RECRUTAMENTO
+            </h2>
+            <p class="mt-3 text-sm sm:text-base text-neutral-300">
+              Buscamos profissionais alinhados aos nossos valores de compromisso, responsabilidade, segurança, respeito e profissionalismo.
+            </p>
+          </div>
+
+          <form onsubmit="handleRecruitmentSubmit(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Nome completo</label>
+                <input type="text" required placeholder="Seu nome" class="w-full px-4 py-3 rounded-xl bg-gbnBlack border border-white/15 text-sm text-white focus:outline-none focus:border-gbnRed" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Função pretendida</label>
+                <input type="text" required placeholder="Ex.: Motorista de Pesados" class="w-full px-4 py-3 rounded-xl bg-gbnBlack border border-white/15 text-sm text-white focus:outline-none focus:border-gbnRed" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Observações / Experiência</label>
+              <textarea rows="3" placeholder="Descreva sua experiência ou disponibilidade..." class="w-full px-4 py-3 rounded-xl bg-gbnBlack border border-white/15 text-sm text-white focus:outline-none focus:border-gbnRed"></textarea>
+            </div>
+            <button type="submit" class="px-6 py-3.5 rounded-xl bg-gbnRed hover:bg-gbnRedDark font-display font-extrabold text-xs uppercase tracking-wider text-white transition-colors">
+              Enviar Candidatura
+            </button>
+            <p id="recruitment-feedback" class="hidden text-sm font-medium text-gbnRed pt-1"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TELA 09: CONTATO                                          -->
+    <!-- ========================================================= -->
+    <section id="view-contato" class="spa-view">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+        <div class="rounded-2xl bg-gbnSurface/95 border border-white/10 p-7 sm:p-10">
+          <span class="text-xs font-display font-extrabold uppercase tracking-[0.22em] text-gbnRed">Atendimento</span>
+          <h2 class="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-white mt-2">
+            CONTATO
+          </h2>
+          <p class="mt-3 text-sm sm:text-base text-neutral-300 max-w-2xl">
+            Fale com a GBN Transporte pelos canais oficiais abaixo. Os campos com marcadores estão prontos para preenchimento posterior.
+          </p>
+
+          <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- WhatsApp -->
+            <div class="rounded-2xl bg-gbnCard border border-white/10 p-6 flex flex-col justify-between space-y-5">
+              <div>
+                <span class="text-xs font-display font-extrabold uppercase tracking-wider text-gbnRed">WhatsApp</span>
+                <h3 class="font-display text-lg font-extrabold uppercase text-white mt-1">Atendimento Direto</h3>
+                <p class="mt-2 text-sm text-neutral-400">Número: <span class="text-neutral-200">[A definir]</span></p>
+              </div>
+              <a href="https://wa.me/SEUNUMEROAQUI" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-4 rounded-xl bg-gbnRed hover:bg-gbnRedDark font-display font-extrabold text-xs uppercase tracking-wider text-white text-center transition-colors">
+                Chamar no WhatsApp
+              </a>
+            </div>
+
+            <!-- E-mail -->
+            <div class="rounded-2xl bg-gbnCard border border-white/10 p-6 flex flex-col justify-between space-y-5">
+              <div>
+                <span class="text-xs font-display font-extrabold uppercase tracking-wider text-gbnRed">E-mail</span>
+                <h3 class="font-display text-lg font-extrabold uppercase text-white mt-1">Correio Eletrônico</h3>
+                <p class="mt-2 text-sm text-neutral-200 break-all">contato@gbntransporte.com.br</p>
+              </div>
+              <a href="mailto:contato@gbntransporte.com.br" class="w-full py-3.5 px-4 rounded-xl bg-gbnSurface hover:bg-neutral-800 border border-white/20 font-display font-extrabold text-xs uppercase tracking-wider text-white text-center transition-colors">
+                Enviar E-mail
+              </a>
+            </div>
+
+            <!-- Redes Sociais e Dados Institucionais -->
+            <div class="rounded-2xl bg-gbnCard border border-white/10 p-6 flex flex-col justify-between space-y-5">
+              <div>
+                <span class="text-xs font-display font-extrabold uppercase tracking-wider text-gbnRed">Redes Sociais</span>
+                <h3 class="font-display text-lg font-extrabold uppercase text-white mt-1">Canais Oficiais</h3>
+                <ul class="mt-3 space-y-1.5 text-sm text-neutral-300">
+                  <li>Instagram: <span class="text-neutral-400">[A definir]</span></li>
+                  <li>Facebook: <span class="text-neutral-400">[A definir]</span></li>
+                  <li>YouTube: <span class="text-neutral-400">[A definir]</span></li>
+                </ul>
+              </div>
+              <div class="pt-3 border-t border-white/10 text-xs text-neutral-400 space-y-1">
+                <p>Endereço: <span class="text-neutral-300">[A definir]</span></p>
+                <p>Telefone: <span class="text-neutral-300">[A definir]</span></p>
+                <p>CNPJ: <span class="text-neutral-300">[A definir]</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- RODAPÉ                                                    -->
+    <!-- ========================================================= -->
+    <footer class="border-t border-white/10 bg-gbnBlack/95 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+        <div>
+          <p class="font-display text-lg font-black uppercase tracking-wide text-white">
+            GBN TRANSPORTE
+          </p>
+          <p class="font-display text-xs font-bold italic uppercase tracking-wider text-gbnRed mt-1">
+            Força que move distâncias.
+          </p>
+          <p class="text-xs text-neutral-400 mt-2">
+            Todos os direitos reservados.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-4 text-xs font-bold uppercase tracking-wider text-neutral-400">
+          <button type="button" onclick="navigateTo('inicio')" class="hover:text-white transition-colors">Início</button>
+          <button type="button" onclick="navigateTo('sobre')" class="hover:text-white transition-colors">Sobre Nós</button>
+          <button type="button" onclick="navigateTo('frota')" class="hover:text-white transition-colors">Nossa Frota</button>
+          <button type="button" onclick="navigateTo('servicos')" class="hover:text-white transition-colors">Serviços</button>
+          <button type="button" onclick="navigateTo('contato')" class="hover:text-white transition-colors">Contato</button>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- MODAL PAINEL DO MOTORISTA -->
+  <div id="driver-modal" class="fixed inset-0 z-80 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm" style="z-index: 80;">
+    <div class="w-full max-w-md rounded-2xl bg-gbnSurface border border-white/15 p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-widest text-gbnRed">Acesso Restrito</span>
+          <h3 class="font-display text-lg font-extrabold uppercase text-white">Painel do Motorista</h3>
+        </div>
+        <button type="button" onclick="closeDriverModal()" class="w-8 h-8 rounded-lg bg-gbnCard text-neutral-300 hover:text-white flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+
+      <form onsubmit="handleDriverLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Matrícula / ID</label>
+          <input type="text" required placeholder="Ex.: GBN-001" class="w-full px-4 py-3 rounded-xl bg-gbnBlack border border-white/15 text-sm text-white focus:outline-none focus:border-gbnRed" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-1.5">Senha</label>
+          <input type="password" required placeholder="••••••••" class="w-full px-4 py-3 rounded-xl bg-gbnBlack border border-white/15 text-sm text-white focus:outline-none focus:border-gbnRed" />
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-gbnRed hover:bg-gbnRedDark font-display font-extrabold text-xs uppercase tracking-wider text-white transition-colors">
+          Entrar no Painel
+        </button>
+        <p id="driver-login-msg" class="hidden text-xs font-medium text-neutral-300"></p>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Animação numérica do velocímetro (0 a 160 km/h) + fade-out da tela de carregamento
+    (function initPreloader() {
+      const readout = document.getElementById('speed-readout');
+      const preloader = document.getElementById('preloader');
+      const targetSpeed = 160;
+      const duration = 1500;
+      const startTime = performance.now();
+
+      function tick(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        if (readout) {
+          readout.textContent = Math.round(eased * targetSpeed);
+        }
+        if (progress < 1) {
+          requestAnimationFrame(tick);
+        }
+      }
+
+      requestAnimationFrame(tick);
+
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          if (preloader) preloader.classList.add('fade-out');
+        }, 1650);
+      });
+
+      // Fallback de segurança caso o load demore
+      setTimeout(() => {
+        if (preloader) preloader.classList.add('fade-out');
+      }, 2600);
+    })();
+
+    // Navegação SPA entre seções
+    function navigateTo(viewId) {
+      const views = document.querySelectorAll('.spa-view');
+      views.forEach((v) => v.classList.remove('active'));
+
+      const target = document.getElementById('view-' + viewId);
+      if (target) {
+        target.classList.add('active');
+      } else {
+        document.getElementById('view-inicio').classList.add('active');
+      }
+
+      document.querySelectorAll('.nav-link').forEach((btn) => {
+        const isCurrent = btn.getAttribute('data-nav') === viewId;
+        btn.classList.toggle('text-gbnRed', isCurrent);
+        btn.classList.toggle('text-neutral-300', !isCurrent);
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Gaveta lateral OPERACIONAL
+    function openDrawer() {
+      document.getElementById('ops-drawer').classList.add('open');
+      document.getElementById('drawer-backdrop').classList.add('open');
+    }
+
+    function closeDrawer() {
+      document.getElementById('ops-drawer').classList.remove('open');
+      document.getElementById('drawer-backdrop').classList.remove('open');
+    }
+
+    // Filtro da frota (Scania, Volvo, Mercedes-Benz)
+    function filterFleet(brand) {
+      const cards = document.querySelectorAll('.fleet-card');
+      cards.forEach((card) => {
+        const cardBrand = card.getAttribute('data-brand');
+        if (brand === 'all' || cardBrand === brand) {
+          card.classList.remove('hidden');
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+
+      document.querySelectorAll('.fleet-filter-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-filter') === brand;
+        btn.classList.toggle('bg-gbnRed', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-gbnCard', !active);
+        btn.classList.toggle('text-neutral-200', !active);
+        btn.classList.toggle('border', !active);
+        btn.classList.toggle('border-white/10', !active);
+      });
+    }
+
+    // Modal Painel do Motorista
+    function openDriverModal() {
+      const modal = document.getElementById('driver-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDriverModal() {
+      const modal = document.getElementById('driver-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleDriverLogin(e) {
+      e.preventDefault();
+      const msg = document.getElementById('driver-login-msg');
+      msg.textContent = 'Acesso demonstrativo registrado. Conecte ao sistema interno da GBN Transporte para autenticação real.';
+      msg.classList.remove('hidden');
+    }
+
+    function handleRecruitmentSubmit(e) {
+      e.preventDefault();
+      const feedback = document.getElementById('recruitment-feedback');
+      feedback.textContent = 'Candidatura registrada localmente neste protótipo. Configure o destino de envio antes da publicação definitiva.';
+      feedback.classList.remove('hidden');
+      e.target.reset();
+    }
+  </script>
+</body>
+</html>
